@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <title>Dashboard POC Django</title>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box} body{font-family:Arial,sans-serif;background:#f5f6fa}
+        .main-layout{display:flex;height:100vh} .dashboard{flex:1;overflow-y:auto;padding:20px}
+        .dashboard-inner{max-width:1200px;margin:0 auto;}
+        h1{text-align:center;color:#2c3e50;margin-bottom:8px;font-size:26px} .line{border:2px solid #3498db;margin-bottom:15px}
+        .kpis{display:flex;justify-content:space-between;gap:10px;margin:15px 0;flex-wrap:wrap}
+        .kpi{text-align:center;padding:15px;border-radius:12px;flex:1;min-width:140px;box-shadow:0 2px 6px rgba(0,0,0,0.1)}
+        .kpi h4{color:#7f8c8d;font-size:13px;margin-bottom:4px} .kpi h2{color:#2c3e50;font-size:22px}
+        .slide-title{font-size:20px; font-weight:bold; color:#002060; margin:20px 0 10px 0; border-bottom:1px solid #ddd; padding-bottom:5px; text-align:center}
+        .global-legend{display:flex; justify-content:center; gap:25px; font-size:14px; font-weight:bold; margin-bottom:20px; color:#333; flex-wrap:wrap}
+        .leg-item{display:flex; align-items:center; gap:6px;} .dot{width:14px; height:14px; border-radius:50%; display:inline-block;}
+        .row{display:flex; width: 100%; margin-bottom:30px;}
+        .chart-card{width:100%; background:white; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,0.1); display:flex; flex-direction:column; overflow:hidden;}
+        .chart-wrap{width: 100%; padding: 15px 20px 0px 20px;} 
+        .control-container{border-top:1px solid #eee; padding:15px 20px; background:#f9fbfd; display:flex; flex-direction:column; gap:8px; margin-top: auto;}
+        .control-row{display:flex; align-items:center; gap:10px;}
+        .control-label{font-size:14px; font-weight:bold; color:#2c3e50; min-width:180px;}
+        .control-input{width:80px; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:14px; text-align:center; font-weight:bold;}
+        .control-input:focus{border-color:#3498db; outline:none;}
+        .control-btn-sim{background:#3498db; color:white; border:none; border-radius:6px; padding:8px 20px; cursor:pointer; font-weight:bold; font-size:13px; transition:0.2s;}
+        .control-btn-sim:hover{background:#2980b9;}
+        .control-btn-res{background:#e0e0e0; color:#333; border:none; border-radius:6px; padding:8px 15px; cursor:pointer; font-weight:bold; font-size:13px; transition:0.2s;}
+        .control-btn-res:hover{background:#d0d0d0;}
+        .control-msg{font-size:13px; margin-left:10px; font-weight:bold;}
+        .chatbot{width:350px;min-width:350px;background:white;border-left:2px solid #e0e0e0;display:flex;flex-direction:column;height:100vh; flex-shrink:0}
+        .chat-header{background:linear-gradient(135deg,#2c3e50,#3498db);color:white;padding:18px 20px;display:flex;align-items:center;gap:12px}
+        .chat-header-icon{width:40px;height:40px;background:rgba(255,255,255,0.2);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px}
+        .chat-header h3{font-size:16px;margin-bottom:2px} .chat-status{display:flex;align-items:center;gap:5px;margin-top:4px}
+        .chat-status-dot{width:8px;height:8px;background:#2ecc71;border-radius:50%} .chat-status span{font-size:11px;opacity:0.8}
+        .chat-messages{flex:1;overflow-y:auto;padding:15px;background:#f8f9fa} .msg{margin-bottom:12px;display:flex}
+        .msg-bot{justify-content:flex-start} .msg-user{justify-content:flex-end}
+        .msg-bubble{max-width:85%;padding:10px 14px;border-radius:16px;font-size:13px;line-height:1.5;word-wrap:break-word}
+        .msg-bot .msg-bubble{background:white;color:#2c3e50;border-bottom-left-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
+        .msg-user .msg-bubble{background:linear-gradient(135deg,#3498db,#2c3e50);color:white;border-bottom-right-radius:4px}
+        .msg-time{font-size:10px;color:#aaa;margin-top:4px}
+        .chat-suggestions{padding:10px 15px;background:#f8f9fa;border-top:1px solid #eee} .chat-suggestions p{font-size:11px;color:#7f8c8d;margin-bottom:6px}
+        .suggestion{display:inline-block;background:white;border:1px solid #3498db;color:#3498db;padding:5px 10px;border-radius:15px;font-size:11px;margin:2px;cursor:pointer; transition:all 0.2s}
+        .suggestion:hover{background:#3498db;color:white} .chat-input-area{padding:12px 15px;background:white;border-top:1px solid #eee;display:flex;gap:8px;align-items:center}
+        .chat-input{flex:1;border:1px solid #ddd;border-radius:20px;padding:10px 16px;font-size:13px;outline:none} .chat-input:focus{border-color:#3498db}
+        .chat-send{width:40px;height:40px;background:linear-gradient(135deg,#3498db,#2c3e50);border:none;border-radius:50%;color:white;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+        .tabla-box{background:white;border-radius:10px;padding:20px;margin:20px 0;box-shadow:0 2px 6px rgba(0,0,0,0.1);overflow-x:auto}
+        table{width:100%;border-collapse:collapse;margin-top:10px} th{background:#2c3e50;color:white;padding:10px;font-size:12px}
+        td{padding:8px;text-align:center;font-size:12px;border-bottom:1px solid #eee} tr:nth-child(odd){background:#f9f9f9}
+    </style>
+</head>
+<body>
+    <div class="main-layout">
+        <div class="dashboard"><div class="dashboard-inner">
+            <h1>Dashboard Financiero y Predictivo (Django)</h1><div class="line"></div>
+            
+            <div class="kpis">
+                <div class="kpi" style="background:#ebf5fb"><h4>Costo Total</h4><h2>${{ ct }}</h2></div>
+                <div class="kpi" style="background:#eafaf1"><h4>Unidades</h4><h2>{{ up }}</h2></div>
+                <div class="kpi" style="background:#fef9e7"><h4>Costo Unitario</h4><h2>${{ cu }}</h2></div>
+                <div class="kpi" style="background:#fdedec"><h4>Materia Prima</h4><h2>${{ mp }}</h2></div>
+                <div class="kpi" style="background:#f4ecf7"><h4>Mano de Obra</h4><h2>${{ mo }}</h2></div>
+            </div>
+
+            <div class="slide-title">Análisis de Escenarios What-If – Controles Numéricos</div>
+            <div class="global-legend">
+                <div class="leg-item"><span class="dot" style="background:#2ca02c"></span> Base</div>
+                <div class="leg-item"><span class="dot" style="background:#d62728"></span> Aum. Personal (+XX% MO)</div>
+                <div class="leg-item"><span class="dot" style="background:#ff7f0e"></span> Red. Personal (-XX% MO)</div>
+                <div class="leg-item"><span class="dot" style="background:#000000"></span> Mat. Prima (+XX%)</div>
+            </div>
+
+            <div class="row">
+                <div class="chart-card">
+                    <div class="chart-wrap" id="wrap-g1">{{ html_g1|safe }}</div>
+                    <div class="control-container">
+                        <div class="control-row">
+                            <span class="control-label">Ajustar Producción / Ventas:</span>
+                            <input type="number" class="control-input" id="input-g1" placeholder="0" onkeypress="if(event.key==='Enter') sendSimulation('g1', 'produccion')">
+                            <span style="font-weight:bold; color:#555;">%</span>
+                            <button class="control-btn-sim" onclick="sendSimulation('g1', 'produccion')">Aplicar Simulación</button>
+                            <button class="control-btn-res" onclick="sendReset('g1')">🔄 Restablecer</button>
+                            <span id="resp-g1" class="control-msg"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="chart-card">
+                    <div class="chart-wrap" id="wrap-g2">{{ html_g2|safe }}</div>
+                    <div class="control-container">
+                        <div class="control-row">
+                            <span class="control-label">Ajustar Materia Prima (Costo Total):</span>
+                            <input type="number" class="control-input" id="input-g2" placeholder="0" onkeypress="if(event.key==='Enter') sendSimulation('g2', 'materia_prima')">
+                            <span style="font-weight:bold; color:#555;">%</span>
+                            <button class="control-btn-sim" onclick="sendSimulation('g2', 'materia_prima')">Aplicar Simulación</button>
+                            <button class="control-btn-res" onclick="sendReset('g2')">🔄 Restablecer</button>
+                            <span id="resp-g2" class="control-msg"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="chart-card">
+                    <div class="chart-wrap" id="wrap-g3">{{ html_g3|safe }}</div>
+                    <div class="control-container">
+                        <div class="control-row">
+                            <span class="control-label">Ajustar Producción (Costo Unitario):</span>
+                            <input type="number" class="control-input" id="input-g3" placeholder="0" onkeypress="if(event.key==='Enter') sendSimulation('g3', 'produccion')">
+                            <span style="font-weight:bold; color:#555;">%</span>
+                            <button class="control-btn-sim" onclick="sendSimulation('g3', 'produccion')">Aplicar Simulación</button>
+                            <button class="control-btn-res" onclick="sendReset('g3')">🔄 Restablecer</button>
+                            <span id="resp-g3" class="control-msg"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="chart-card">
+                    <div class="chart-wrap" id="wrap-g4">{{ html_g4|safe }}</div>
+                    <div class="control-container">
+                        <div class="control-row">
+                            <span class="control-label">Ajustar Mano de Obra:</span>
+                            <input type="number" class="control-input" id="input-g4" placeholder="0" onkeypress="if(event.key==='Enter') sendSimulation('g4', 'mano_obra')">
+                            <span style="font-weight:bold; color:#555;">%</span>
+                            <button class="control-btn-sim" onclick="sendSimulation('g4', 'mano_obra')">Aplicar Simulación</button>
+                            <button class="control-btn-res" onclick="sendReset('g4')">🔄 Restablecer</button>
+                            <span id="resp-g4" class="control-msg"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="chart-card">
+                    <div class="chart-wrap" id="wrap-g5">{{ html_g5|safe }}</div>
+                    <div class="control-container">
+                        <div class="control-row">
+                            <span class="control-label">Ajustar Materia Prima (Suministros):</span>
+                            <input type="number" class="control-input" id="input-g5" placeholder="0" onkeypress="if(event.key==='Enter') sendSimulation('g5', 'materia_prima')">
+                            <span style="font-weight:bold; color:#555;">%</span>
+                            <button class="control-btn-sim" onclick="sendSimulation('g5', 'materia_prima')">Aplicar Simulación</button>
+                            <button class="control-btn-res" onclick="sendReset('g5')">🔄 Restablecer</button>
+                            <span id="resp-g5" class="control-msg"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tabla-box">
+                <h3 style="color:#2c3e50;margin-bottom:8px">Detalle de Datos</h3>
+                <table>
+                    <thead><tr><th>Planta</th><th>Producto</th><th>Mes</th><th>Unidades</th><th>Materia Prima</th><th>Mano Obra</th><th>Overhead</th><th>Costo Total</th></tr></thead>
+                    <tbody>
+                        {{ tabla_rows|safe }}
+                    </tbody>
+                </table>
+            </div>
+
+        </div></div>
+        
+        <div class="chatbot">
+            <div class="chat-header">
+                <div class="chat-header-icon">&#129302;</div>
+                <div><h3>Asistente General</h3><p style="font-size:11px;opacity:0.7">Conectado a n8n</p></div>
+                <div class="chat-status"><div class="chat-status-dot"></div><span>En linea</span></div>
+            </div>
+            <div class="chat-messages" id="chatMessages">
+                <div class="msg msg-bot"><div>
+                    <div class="msg-bubble">¡Dashboard migrado a Django exitosamente! Usa los controles numéricos de la izquierda para simular escenarios.</div>
+                    <div class="msg-time">Ahora</div>
+                </div></div>
+            </div>
+            <div class="chat-suggestions">
+                <p>Preguntas de la BD:</p>
+                <span class="suggestion" onclick="useSuggestion(this)">Cual planta gasta menos?</span>
+                <span class="suggestion" onclick="useSuggestion(this)">Que producto es mas costoso?</span>
+            </div>
+            <div class="chat-input-area">
+                <input type="text" class="chat-input" id="chatInput" placeholder="Hazme preguntas generales...">
+                <button class="chat-send" id="chatSend">&#10148;</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function formatMd(t){ t=t.replace(/\\n/g,'<br>'); t=t.replace(/\n/g,'<br>'); t=t.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>'); t=t.replace(/\* /g,'&#8226; '); t=t.replace(/\*(.+?)\*/g,'<em>$1</em>'); return t; }
+        function getTime(){ var d=new Date(); return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0'); }
+
+        function addMsg(type,text){
+            var box=document.getElementById('chatMessages'); var div=document.createElement('div'); div.className='msg msg-'+type;
+            div.innerHTML='<div><div class="msg-bubble">'+text+'</div><div class="msg-time">'+getTime()+'</div></div>';
+            box.appendChild(div); box.scrollTop=box.scrollHeight;
+        }
+        function showTyping(){
+            var box=document.getElementById('chatMessages'); var div=document.createElement('div'); div.className='msg msg-bot'; div.id='typingIndicator';
+            div.innerHTML='<div><div class="msg-bubble"><div class="typing-anim"><div class="tdot"></div><div class="tdot"></div><div class="tdot"></div></div></div></div>';
+            box.appendChild(div); box.scrollTop=box.scrollHeight;
+        }
+        function hideTyping(){ var el=document.getElementById('typingIndicator'); if(el)el.remove(); }
+
+        function sendChat(){
+            var input=document.getElementById('chatInput'); var text=input.value.trim(); if(!text)return;
+            addMsg('user',text); input.value=''; showTyping();
+            fetch('/api/chat',{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({input_usuario:text}) })
+            .then(r => r.json())
+            .then(data => { hideTyping(); addMsg('bot',formatMd(data.message || JSON.stringify(data))); })
+            .catch(err => { hideTyping(); addMsg('bot','Error: '+err.message); });
+        }
+        
+        document.getElementById('chatSend').addEventListener('click', function(){ sendChat() });
+        document.getElementById('chatInput').addEventListener('keypress', function(e){ if(e.key==='Enter') sendChat() });
+        function useSuggestion(el){ document.getElementById('chatInput').value=el.textContent; sendChat(); }
+
+        function setChartHTML(elementId, html) {
+            var elm = document.getElementById(elementId);
+            elm.innerHTML = html;
+            var scripts = elm.getElementsByTagName('script');
+            for (var i = 0; i < scripts.length; i++) {
+                eval(scripts[i].innerHTML);
+            }
+        }
+
+        function sendSimulation(chartId, variableType){
+            var inputVal = document.getElementById('input-' + chartId).value;
+            var respDiv = document.getElementById('resp-' + chartId);
+            
+            if(!inputVal && inputVal !== "0") {
+                respDiv.innerHTML = '<span style="color:#e74c3c">⚠️ Ingresa un número.</span>';
+                return;
+            }
+            
+            respDiv.innerHTML = '<span style="color:#3498db">⏳ Procesando cálculo...</span>';
+            
+            fetch('/api/simulate',{ 
+                method:'POST', 
+                headers:{'Content-Type':'application/json'}, 
+                body:JSON.stringify({
+                    chart_id: chartId, 
+                    valor_porcentaje: inputVal,
+                    tipo_variable: variableType,
+                    action: 'simulate'
+                }) 
+            })
+            .then(r => r.json())
+            .then(data => {
+                if(data.error){
+                    respDiv.innerHTML = '<span style="color:#e74c3c">❌ ' + data.message + '</span>';
+                } else {
+                    respDiv.innerHTML = '<span style="color:#2ca02c">✅ ' + data.message + '</span>';
+                    if(data.update_charts && data.update_charts[chartId]){
+                        setChartHTML('wrap-' + chartId, data.update_charts[chartId]);
+                    }
+                }
+            })
+            .catch(err => { respDiv.innerHTML = '<span style="color:#e74c3c">❌ Falló conexión.</span>'; });
+        }
+
+        function sendReset(chartId){
+            var respDiv = document.getElementById('resp-' + chartId);
+            document.getElementById('input-' + chartId).value = ''; 
+            respDiv.innerHTML = '<span style="color:#e67e22">⏳ Restaurando BD...</span>';
+            
+            fetch('/api/simulate',{ 
+                method:'POST', 
+                headers:{'Content-Type':'application/json'}, 
+                body:JSON.stringify({ chart_id: chartId, action: 'reset' }) 
+            })
+            .then(r => r.json())
+            .then(data => {
+                respDiv.innerHTML = '<span style="color:#666">🔄 ' + data.message + '</span>';
+                if(data.update_charts && data.update_charts[chartId]){
+                    setChartHTML('wrap-' + chartId, data.update_charts[chartId]);
+                }
+            });
+        }
+    </script>
+</body>
+</html>
