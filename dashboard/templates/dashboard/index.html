@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1.0">
-    <title>Dashboard POC Django</title>
+    <title>Dashboard Financiero</title>
     <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
     <style>
         *{margin:0;padding:0;box-sizing:border-box} body{font-family:Arial,sans-serif;background:#f5f6fa}
@@ -206,7 +206,9 @@
         function sendChat(){
             var input=document.getElementById('chatInput'); var text=input.value.trim(); if(!text)return;
             addMsg('user',text); input.value=''; showTyping();
-            fetch('/api/chat',{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({input_usuario:text}) })
+            
+            // FÍJATE EN LA BARRA FINAL AQUÍ: /api/chat/
+            fetch('/api/chat/',{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({input_usuario:text}) })
             .then(r => r.json())
             .then(data => { hideTyping(); addMsg('bot',formatMd(data.message || JSON.stringify(data))); })
             .catch(err => { hideTyping(); addMsg('bot','Error: '+err.message); });
@@ -236,7 +238,8 @@
             
             respDiv.innerHTML = '<span style="color:#3498db">⏳ Procesando cálculo...</span>';
             
-            fetch('/api/simulate',{ 
+            // FÍJATE EN LA BARRA FINAL AQUÍ: /api/simulate/
+            fetch('/api/simulate/',{ 
                 method:'POST', 
                 headers:{'Content-Type':'application/json'}, 
                 body:JSON.stringify({
@@ -246,7 +249,10 @@
                     action: 'simulate'
                 }) 
             })
-            .then(r => r.json())
+            .then(r => {
+                if(!r.ok) throw new Error("Error en red: " + r.status);
+                return r.json();
+            })
             .then(data => {
                 if(data.error){
                     respDiv.innerHTML = '<span style="color:#e74c3c">❌ ' + data.message + '</span>';
@@ -257,7 +263,7 @@
                     }
                 }
             })
-            .catch(err => { respDiv.innerHTML = '<span style="color:#e74c3c">❌ Falló conexión.</span>'; });
+            .catch(err => { respDiv.innerHTML = '<span style="color:#e74c3c">❌ Falló conexión al servidor.</span>'; });
         }
 
         function sendReset(chartId){
@@ -265,7 +271,8 @@
             document.getElementById('input-' + chartId).value = ''; 
             respDiv.innerHTML = '<span style="color:#e67e22">⏳ Restaurando BD...</span>';
             
-            fetch('/api/simulate',{ 
+            // FÍJATE EN LA BARRA FINAL AQUÍ: /api/simulate/
+            fetch('/api/simulate/',{ 
                 method:'POST', 
                 headers:{'Content-Type':'application/json'}, 
                 body:JSON.stringify({ chart_id: chartId, action: 'reset' }) 
