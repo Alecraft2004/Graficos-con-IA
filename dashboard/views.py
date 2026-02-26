@@ -11,7 +11,6 @@ from plotly.subplots import make_subplots
 import pyodbc 
 import warnings
 
-# Silenciamos la advertencia amarilla inofensiva de Pandas para tener la consola limpia
 warnings.filterwarnings('ignore', category=UserWarning, module='pandas')
 
 N8N_URL = "https://infinitodhd.app.n8n.cloud/webhook/api/whatif"
@@ -22,11 +21,8 @@ N8N_TOKEN = "InfinitoDHD_whatif_XXXXX"
 # =========================================================
 try:
     print("⏳ Conectando a Dremio vía DSN de Windows...")
-    
-    # Python buscará el nombre exacto que configuraste en el Administrador ODBC
     conexion = pyodbc.connect("DSN=DremioApp;", autocommit=True)
     
-    # Extraemos tus tablas
     df_fact = pd.read_sql('SELECT * FROM "Finanz"."fact_costos_produccion"', conexion)
     df_planta = pd.read_sql('SELECT * FROM "Finanz"."dim_planta"', conexion)
     df_producto = pd.read_sql('SELECT * FROM "Finanz"."dim_producto"', conexion)
@@ -35,13 +31,11 @@ try:
     conexion.close() 
     print("✅ ¡DATOS DE DREMIO EXTRAÍDOS CON ÉXITO!")
 
-    # Estandarizar columnas
     df_fact.columns = df_fact.columns.str.lower().str.strip()
     df_planta.columns = df_planta.columns.str.lower().str.strip()
     df_producto.columns = df_producto.columns.str.lower().str.strip()
     df_tiempo.columns = df_tiempo.columns.str.lower().str.strip()
 
-    # Unir (Merge) todas las tablas
     df_full = (
         df_fact
         .merge(df_planta, on="planta_id", how="left")
@@ -83,7 +77,6 @@ if not df_sim.empty:
     df_sim['S3_Tot'] = df_sim['S3_MP'] + df_sim['costo_mano_obra'] + df_sim['costo_overhead']
     df_sim['S3_Unit'] = [(tot / u) if u > 0 else 0 for tot, u in zip(df_sim['S3_Tot'], df_sim['unidades_producidas'])]
 
-# CONVERSIÓN A JSON (La bóveda central de los gráficos)
 json_general = df_sim.to_dict(orient="list")
 estado_graficos = {
     "g1": copy.deepcopy(json_general), "g2": copy.deepcopy(json_general),
@@ -107,57 +100,57 @@ def estilo_referencia(fig, titulo):
     fig.update_yaxes(showgrid=True, gridcolor='#d0d0d0', linecolor='black', linewidth=1, title="", tickfont=dict(color='black'))
     return fig
 
-def generar_g1(serie):
+def generar_g1(serie, titulo="Producción y Costos (Escenario Base)"):
     g = make_subplots(specs=[[{"secondary_y": True}]])
     if serie and 'nombre_mes' in serie and len(serie['nombre_mes']) > 0:
         g.add_trace(go.Bar(x=serie.get('nombre_mes', []), y=serie.get('unidades_producidas', []), name='Unidades Prod.', marker_color=color_barras, width=0.3), secondary_y=False)
         g.add_trace(go.Scatter(x=serie.get('nombre_mes', []), y=serie.get('costo_total', []), mode='lines+markers', name='Costo Total', line=dict(color=color_s1, width=3), marker=dict(size=8)), secondary_y=True)
-    g = estilo_referencia(g, "Producción y Costos (Escenario Base)")
+    g = estilo_referencia(g, titulo)
     g.update_yaxes(showgrid=True, gridcolor='#d0d0d0', linecolor='black', secondary_y=False)
     g.update_yaxes(showgrid=False, linecolor='black', secondary_y=True)
     return g.to_html(full_html=False, include_plotlyjs=False, config=config_pl, default_height="420px", default_width="100%")
 
-def generar_g2(serie):
+def generar_g2(serie, titulo="Proyección Costo Total (S/.)"):
     g = go.Figure()
     if serie and 'nombre_mes' in serie and len(serie['nombre_mes']) > 0:
-        g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['costo_total'], mode='lines+markers', name='Base', line=dict(color=color_base, width=2.5), marker=dict(size=6)))
+        g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['costo_total'], mode='lines+markers', name='Base / Simulación', line=dict(color=color_base, width=3.5), marker=dict(size=7)))
         g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['S1_Tot'], mode='lines+markers', name='Aum. Personal', line=dict(color=color_s1, width=2), marker=dict(size=5)))
         g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['S2_Tot'], mode='lines+markers', name='Red. Personal', line=dict(color=color_s2, width=2), marker=dict(size=5)))
         g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['S3_Tot'], mode='lines+markers', name='Inflación Mat.Prima', line=dict(color=color_s3, width=2), marker=dict(size=5)))
-    g = estilo_referencia(g, "Proyección Costo Total (S/.)")
+    g = estilo_referencia(g, titulo)
     g.update_layout(showlegend=False)
     return g.to_html(full_html=False, include_plotlyjs=False, config=config_pl, default_height="420px", default_width="100%")
 
-def generar_g3(serie):
+def generar_g3(serie, titulo="Costo Unitario Promedio (S/.)"):
     g = go.Figure()
     if serie and 'nombre_mes' in serie and len(serie['nombre_mes']) > 0:
-        g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['Base_Unit'], mode='lines+markers', name='Base', line=dict(color=color_base, width=2.5), marker=dict(size=6)))
+        g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['Base_Unit'], mode='lines+markers', name='Base / Simulación', line=dict(color=color_base, width=3.5), marker=dict(size=7)))
         g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['S1_Unit'], mode='lines+markers', name='Aum. Personal', line=dict(color=color_s1, width=2), marker=dict(size=5)))
         g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['S2_Unit'], mode='lines+markers', name='Red. Personal', line=dict(color=color_s2, width=2), marker=dict(size=5)))
         g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['S3_Unit'], mode='lines+markers', name='Inflación Mat.Prima', line=dict(color=color_s3, width=2), marker=dict(size=5)))
-    g = estilo_referencia(g, "Costo Unitario Promedio (S/.)")
+    g = estilo_referencia(g, titulo)
     g.update_layout(showlegend=False)
     return g.to_html(full_html=False, include_plotlyjs=False, config=config_pl, default_height="420px", default_width="100%")
 
-def generar_g4(serie):
+def generar_g4(serie, titulo="Costo Mano de Obra (S/.)"):
     g = go.Figure()
     if serie and 'nombre_mes' in serie and len(serie['nombre_mes']) > 0:
-        g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['costo_mano_obra'], mode='lines+markers', name='Base', line=dict(color=color_base, width=2.5), marker=dict(size=6)))
+        g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['costo_mano_obra'], mode='lines+markers', name='Base / Simulación', line=dict(color=color_base, width=3.5), marker=dict(size=7)))
         g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['S1_MO'], mode='lines+markers', name='Aum. Personal', line=dict(color=color_s1, width=2), marker=dict(size=5)))
         g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['S2_MO'], mode='lines+markers', name='Red. Personal', line=dict(color=color_s2, width=2), marker=dict(size=5)))
         g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['costo_mano_obra'], mode='lines+markers', name='Inflación Mat.Prima', line=dict(color=color_s3, width=2, dash='dash'), marker=dict(size=5)))
-    g = estilo_referencia(g, "Costo Mano de Obra (S/.)")
+    g = estilo_referencia(g, titulo)
     g.update_layout(showlegend=False)
     return g.to_html(full_html=False, include_plotlyjs=False, config=config_pl, default_height="420px", default_width="100%")
 
-def generar_g5(serie):
+def generar_g5(serie, titulo="Costo Materia Prima (S/.)"):
     g = go.Figure()
     if serie and 'nombre_mes' in serie and len(serie['nombre_mes']) > 0:
-        g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['costo_materia_prima'], mode='lines+markers', name='Base', line=dict(color=color_base, width=2.5), marker=dict(size=6)))
+        g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['costo_materia_prima'], mode='lines+markers', name='Base / Simulación', line=dict(color=color_base, width=3.5), marker=dict(size=7)))
         g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['costo_materia_prima'], mode='lines+markers', name='Aum. Personal', line=dict(color=color_s1, width=2, dash='dash'), marker=dict(size=5)))
         g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['costo_materia_prima'], mode='lines+markers', name='Red. Personal', line=dict(color=color_s2, width=2, dash='dash'), marker=dict(size=5)))
         g.add_trace(go.Scatter(x=serie['nombre_mes'], y=serie['S3_MP'], mode='lines+markers', name='Inflación Mat.Prima', line=dict(color=color_s3, width=2), marker=dict(size=5)))
-    g = estilo_referencia(g, "Costo Materia Prima (S/.)")
+    g = estilo_referencia(g, titulo)
     g.update_layout(showlegend=False)
     return g.to_html(full_html=False, include_plotlyjs=False, config=config_pl, default_height="420px", default_width="100%")
 
@@ -171,22 +164,21 @@ def index(request):
     mp = float(df_full["costo_materia_prima"].sum()) if not df_full.empty else 0
     mo = float(df_full["costo_mano_obra"].sum()) if not df_full.empty else 0
     
-    # Generar tabla
     tabla_rows = ""
     if not df_full.empty:
         for _, row in df_full.iterrows():
             tabla_rows += f"<tr><td>{row.get('nombre_planta','-')}</td><td>{row.get('nombre_producto','-')}</td><td>{row.get('nombre_mes','-')}</td><td>{row.get('unidades_producidas',0):,.0f}</td><td>${row.get('costo_materia_prima',0):,.0f}</td><td>${row.get('costo_mano_obra',0):,.0f}</td><td>${row.get('costo_overhead',0):,.0f}</td><td><strong>${row.get('costo_total',0):,.0f}</strong></td></tr>"
     else:
-        tabla_rows = "<tr><td colspan='8' style='color:red;'>⚠️ Error al cargar los datos desde Dremio.</td></tr>"
+        tabla_rows = "<tr><td colspan='8' style='color:red;'>⚠️ No hay datos disponibles. Revisa la consola de Python.</td></tr>"
 
     context = {
         'ct': f"{ct:,.0f}", 'up': f"{up:,.0f}", 'cu': f"{cu:,.2f}",
         'mp': f"{mp:,.0f}", 'mo': f"{mo:,.0f}",
-        'html_g1': generar_g1(estado_graficos["g1"]),
-        'html_g2': generar_g2(estado_graficos["g2"]),
-        'html_g3': generar_g3(estado_graficos["g3"]),
-        'html_g4': generar_g4(estado_graficos["g4"]),
-        'html_g5': generar_g5(estado_graficos["g5"]),
+        'html_g1': generar_g1(estado_graficos["g1"], estado_graficos["g1"].get("titulo_actual", "Producción y Costos (Escenario Base)")),
+        'html_g2': generar_g2(estado_graficos["g2"], estado_graficos["g2"].get("titulo_actual", "Proyección Costo Total (S/.)")),
+        'html_g3': generar_g3(estado_graficos["g3"], estado_graficos["g3"].get("titulo_actual", "Costo Unitario Promedio (S/.)")),
+        'html_g4': generar_g4(estado_graficos["g4"], estado_graficos["g4"].get("titulo_actual", "Costo Mano de Obra (S/.)")),
+        'html_g5': generar_g5(estado_graficos["g5"], estado_graficos["g5"].get("titulo_actual", "Costo Materia Prima (S/.)")),
         'tabla_rows': tabla_rows
     }
     return render(request, 'dashboard/index.html', context)
@@ -204,9 +196,20 @@ def api_simulate(request):
             
             if chart_id:
                 global estado_graficos
+                
+                titulos_default = {
+                    "g1": "Producción y Costos (Escenario Base)",
+                    "g2": "Proyección Costo Total (S/.)",
+                    "g3": "Costo Unitario Promedio (S/.)",
+                    "g4": "Costo Mano de Obra (S/.)",
+                    "g5": "Costo Materia Prima (S/.)"
+                }
+
                 if action == "reset":
                     estado_graficos[chart_id] = copy.deepcopy(json_general)
                     serie = estado_graficos[chart_id]
+                    titulo_final = titulos_default[chart_id]
+                    serie["titulo_actual"] = titulo_final
                     mensaje = "Gráfico original restaurado."
                 else:
                     valor_ingresado = float(body.get("valor_porcentaje", 0))
@@ -237,24 +240,41 @@ def api_simulate(request):
                     serie['S3_Unit'] = [(tot / up) if up > 0 else 0 for tot, up in zip(serie['S3_Tot'], json_general['unidades_producidas'])]
                     
                     signo = "+" if valor_ingresado >= 0 else ""
+                    nombres_vars = {"produccion": "Producción", "mano_obra": "Mano de Obra", "materia_prima": "Materia Prima"}
+                    nom = nombres_vars.get(tipo, tipo)
+                    
+                    titulos_base = {
+                        "g1": "Producción y Costos", "g2": "Proyección Costo Total",
+                        "g3": "Costo Unitario Promedio", "g4": "Costo Mano de Obra", "g5": "Costo Materia Prima"
+                    }
+                    
+                    # MAGIA AQUÍ: Se genera el título dinámico con el porcentaje actual
+                    titulo_final = f"{titulos_base[chart_id]} (Simulación: {signo}{valor_ingresado}% {nom})"
+                    serie["titulo_actual"] = titulo_final
                     mensaje = f"Simulación matemática aplicada: {signo}{valor_ingresado}%"
 
                 generador = globals()[f"generar_{chart_id}"]
-                html_nuevo = generador(serie)
+                html_nuevo = generador(serie, titulo_final)
                 return JsonResponse({"error": False, "message": mensaje, "update_charts": {chart_id: html_nuevo}})
         except Exception as e:
             traceback.print_exc()
             return JsonResponse({"error": True, "message": f"Fallo interno: {str(e)}"})
 
 # =========================================================
-# ─── API PARA CHAT GENERAL DE N8N ───
+# ─── API PARA CHAT GENERAL DE N8N (CON INCEPTION) ───
 # =========================================================
 @csrf_exempt
 def api_chat(request):
     if request.method == "POST":
         try:
             body = json.loads(request.body)
-            payload = {"modelo": json_general, "input_usuario": body.get("input_usuario", "")}
+            texto_usuario = body.get("input_usuario", "")
+            
+            # TRUCO NINJA: Le añadimos una orden oculta a n8n
+            # Le pasamos "estado_graficos" que ya tiene la matemática perfecta de Django calculada.
+            prompt_oculto = f"{texto_usuario}\n\n[NOTA INTERNA DEL SISTEMA PARA LA IA: No intentes calcular matemáticamente las simulaciones en tu mente. En el JSON adjunto ya tienes los resultados matemáticos perfectos y exactos tras la simulación (busca en los arrays S1, S2, S3_Tot, etc). Extrae los números de ese JSON para dar tu respuesta textual para que coincidan al 100% con los cálculos de la gráfica]."
+            
+            payload = {"modelo": estado_graficos, "input_usuario": prompt_oculto}
             r = req.post(N8N_URL, headers={"Content-Type": "application/json", "X-N8N-TOKEN": N8N_TOKEN}, json=payload, timeout=90)
             return JsonResponse(r.json())
         except Exception as e:

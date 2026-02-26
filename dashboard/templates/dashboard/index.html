@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1.0">
-    <title>Dashboard Financiero</title>
+    <title>Dashboard Financiero Dremio</title>
     <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
     <style>
         *{margin:0;padding:0;box-sizing:border-box} body{font-family:Arial,sans-serif;background:#f5f6fa}
@@ -14,7 +14,7 @@
         .kpi{text-align:center;padding:15px;border-radius:12px;flex:1;min-width:140px;box-shadow:0 2px 6px rgba(0,0,0,0.1)}
         .kpi h4{color:#7f8c8d;font-size:13px;margin-bottom:4px} .kpi h2{color:#2c3e50;font-size:22px}
         .slide-title{font-size:20px; font-weight:bold; color:#002060; margin:20px 0 10px 0; border-bottom:1px solid #ddd; padding-bottom:5px; text-align:center}
-        .global-legend{display:flex; justify-content:center; gap:25px; font-size:14px; font-weight:bold; margin-bottom:20px; color:#333; flex-wrap:wrap}
+        .global-legend{display:flex; justify-content:center; gap:25px; font-size:14px; font-weight:bold; margin-bottom:20px; color:#333; flex-wrap:wrap; background:white; padding:15px; border-radius:10px; box-shadow:0 2px 4px rgba(0,0,0,0.05)}
         .leg-item{display:flex; align-items:center; gap:6px;} .dot{width:14px; height:14px; border-radius:50%; display:inline-block;}
         .row{display:flex; width: 100%; margin-bottom:30px;}
         .chart-card{width:100%; background:white; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,0.1); display:flex; flex-direction:column; overflow:hidden;}
@@ -53,7 +53,7 @@
 <body>
     <div class="main-layout">
         <div class="dashboard"><div class="dashboard-inner">
-            <h1>Dashboard Financiero y Predictivo (Django)</h1><div class="line"></div>
+            <h1>Dashboard Financiero y Predictivo (Dremio Cloud)</h1><div class="line"></div>
             
             <div class="kpis">
                 <div class="kpi" style="background:#ebf5fb"><h4>Costo Total</h4><h2>${{ ct }}</h2></div>
@@ -65,10 +65,10 @@
 
             <div class="slide-title">Análisis de Escenarios What-If – Controles Numéricos</div>
             <div class="global-legend">
-                <div class="leg-item"><span class="dot" style="background:#2ca02c"></span> Base</div>
-                <div class="leg-item"><span class="dot" style="background:#d62728"></span> Aum. Personal (+XX% MO)</div>
-                <div class="leg-item"><span class="dot" style="background:#ff7f0e"></span> Red. Personal (-XX% MO)</div>
-                <div class="leg-item"><span class="dot" style="background:#000000"></span> Mat. Prima (+XX%)</div>
+                <div class="leg-item"><span class="dot" style="background:#2ca02c"></span> Línea Base / Simulación Activa</div>
+                <div class="leg-item"><span class="dot" style="background:#d62728"></span> Aum. Personal (+20% MO)</div>
+                <div class="leg-item"><span class="dot" style="background:#ff7f0e"></span> Red. Personal (-20% MO)</div>
+                <div class="leg-item"><span class="dot" style="background:#000000"></span> Mat. Prima (+15%)</div>
             </div>
 
             <div class="row">
@@ -152,7 +152,7 @@
             </div>
 
             <div class="tabla-box">
-                <h3 style="color:#2c3e50;margin-bottom:8px">Detalle de Datos</h3>
+                <h3 style="color:#2c3e50;margin-bottom:8px">Detalle de Datos Reales</h3>
                 <table>
                     <thead><tr><th>Planta</th><th>Producto</th><th>Mes</th><th>Unidades</th><th>Materia Prima</th><th>Mano Obra</th><th>Overhead</th><th>Costo Total</th></tr></thead>
                     <tbody>
@@ -166,29 +166,29 @@
         <div class="chatbot">
             <div class="chat-header">
                 <div class="chat-header-icon">&#129302;</div>
-                <div><h3>Asistente General</h3><p style="font-size:11px;opacity:0.7">Conectado a n8n</p></div>
+                <div><h3>Agente IA Financiero</h3><p style="font-size:11px;opacity:0.7">Conectado a Dremio + Gráficos</p></div>
                 <div class="chat-status"><div class="chat-status-dot"></div><span>En linea</span></div>
             </div>
             <div class="chat-messages" id="chatMessages">
                 <div class="msg msg-bot"><div>
-                    <div class="msg-bubble">¡Dashboard migrado a Django exitosamente! Usa los controles numéricos de la izquierda para simular escenarios.</div>
+                    <div class="msg-bubble">¡Hola! Soy tu Agente IA. Puedes hacerme preguntas sobre los datos, o pedirme que altere los gráficos. Por ejemplo: <em>"Súbele un 50% a la materia prima en el gráfico 2"</em>.</div>
                     <div class="msg-time">Ahora</div>
                 </div></div>
             </div>
             <div class="chat-suggestions">
-                <p>Preguntas de la BD:</p>
-                <span class="suggestion" onclick="useSuggestion(this)">Cual planta gasta menos?</span>
-                <span class="suggestion" onclick="useSuggestion(this)">Que producto es mas costoso?</span>
+                <p>Consultas sugeridas:</p>
+                <span class="suggestion" onclick="useSuggestion(this)">Aumenta 50% la materia prima en el grafico 2</span>
+                <span class="suggestion" onclick="useSuggestion(this)">Reduce 10% la mano de obra en el grafico 4</span>
             </div>
             <div class="chat-input-area">
-                <input type="text" class="chat-input" id="chatInput" placeholder="Hazme preguntas generales...">
+                <input type="text" class="chat-input" id="chatInput" placeholder="Pídele algo a la IA...">
                 <button class="chat-send" id="chatSend">&#10148;</button>
             </div>
         </div>
     </div>
 
     <script>
-        function formatMd(t){ t=t.replace(/\\n/g,'<br>'); t=t.replace(/\n/g,'<br>'); t=t.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>'); t=t.replace(/\* /g,'&#8226; '); t=t.replace(/\*(.+?)\*/g,'<em>$1</em>'); return t; }
+        function formatMd(t){ t=String(t).replace(/\\n/g,'<br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\* /g,'&#8226; ').replace(/\*(.+?)\*/g,'<em>$1</em>'); return t; }
         function getTime(){ var d=new Date(); return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0'); }
 
         function addMsg(type,text){
@@ -203,15 +203,77 @@
         }
         function hideTyping(){ var el=document.getElementById('typingIndicator'); if(el)el.remove(); }
 
+        // ESTA FUNCIÓN ANALIZA LO QUE ESCRIBES Y MUEVE LOS GRÁFICOS
+        function detectarSimulacion(texto) {
+            let txt = texto.toLowerCase();
+            // Busca si mencionaste un gráfico (ej: "grafico 2")
+            let matchGrafico = txt.match(/(gráfico|grafico|g)\s*([1-5])/);
+            // Busca si pusiste un número con % (ej: "50%")
+            let matchPorcentaje = txt.match(/(-?\d+(?:\.\d+)?)\s*%/);
+
+            if (matchGrafico && matchPorcentaje) {
+                let numGrafico = matchGrafico[2];
+                let chartId = "g" + numGrafico;
+                let valor = parseFloat(matchPorcentaje[1]);
+
+                // Si detecta palabras de resta, lo vuelve negativo
+                if (!txt.match(/-\d+/) && txt.match(/(reduce|baja|disminuye|quita|menos|cae)/)) {
+                    valor = -Math.abs(valor);
+                }
+
+                // Detecta la variable
+                let tipoVariable = "produccion";
+                if (txt.includes("mano") || txt.includes("obra") || txt.includes("personal")) {
+                    tipoVariable = "mano_obra";
+                } else if (txt.includes("materia") || txt.includes("prima") || txt.includes("suministro")) {
+                    tipoVariable = "materia_prima";
+                }
+                return { chart_id: chartId, valor: valor, tipo_variable: tipoVariable };
+            }
+            return null;
+        }
+
         function sendChat(){
             var input=document.getElementById('chatInput'); var text=input.value.trim(); if(!text)return;
-            addMsg('user',text); input.value=''; showTyping();
             
-            // FÍJATE EN LA BARRA FINAL AQUÍ: /api/chat/
+            // 1. Mostrar tu mensaje en pantalla
+            addMsg('user', text); 
+            input.value=''; 
+            showTyping();
+
+            // 2. Ejecutar simulación local instantánea si detecta una orden
+            let orden = detectarSimulacion(text);
+            if (orden) {
+                let cajaInput = document.getElementById('input-' + orden.chart_id);
+                if(cajaInput) {
+                    cajaInput.value = orden.valor; // Escribe el número en la caja automáticamente
+                    sendSimulation(orden.chart_id, orden.tipo_variable); // Mueve el gráfico
+                }
+            }
+
+            // 3. Mandar el mensaje al n8n real para que hable (lo que ves en tu imagen)
             fetch('/api/chat/',{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({input_usuario:text}) })
             .then(r => r.json())
-            .then(data => { hideTyping(); addMsg('bot',formatMd(data.message || JSON.stringify(data))); })
-            .catch(err => { hideTyping(); addMsg('bot','Error: '+err.message); });
+            .then(data => { 
+                hideTyping(); 
+                
+                let textoRespuesta = data.message || data.response || JSON.stringify(data);
+                
+                // Por si acaso algún día el equipo de n8n devuelve el JSON correcto
+                try {
+                    let jsonIA = JSON.parse(textoRespuesta.replace(/```json/g, "").replace(/```/g, "").trim());
+                    if(jsonIA.simular) {
+                        document.getElementById('input-' + jsonIA.chart_id).value = jsonIA.valor;
+                        sendSimulation(jsonIA.chart_id, jsonIA.tipo_variable);
+                        addMsg('bot', formatMd(jsonIA.message));
+                        return;
+                    }
+                } catch(e) {}
+
+                // Mostrar el texto de análisis que generó Gemini en n8n
+                addMsg('bot', formatMd(textoRespuesta)); 
+            })
+            .catch(err => { hideTyping(); addMsg('bot','Error de conexión con n8n.'); });
         }
         
         document.getElementById('chatSend').addEventListener('click', function(){ sendChat() });
@@ -220,10 +282,10 @@
 
         function setChartHTML(elementId, html) {
             var elm = document.getElementById(elementId);
-            elm.innerHTML = html;
-            var scripts = elm.getElementsByTagName('script');
-            for (var i = 0; i < scripts.length; i++) {
-                eval(scripts[i].innerHTML);
+            if(elm) {
+                elm.innerHTML = html;
+                var scripts = elm.getElementsByTagName('script');
+                for (var i = 0; i < scripts.length; i++) eval(scripts[i].innerHTML);
             }
         }
 
@@ -238,21 +300,12 @@
             
             respDiv.innerHTML = '<span style="color:#3498db">⏳ Procesando cálculo...</span>';
             
-            // FÍJATE EN LA BARRA FINAL AQUÍ: /api/simulate/
             fetch('/api/simulate/',{ 
                 method:'POST', 
                 headers:{'Content-Type':'application/json'}, 
-                body:JSON.stringify({
-                    chart_id: chartId, 
-                    valor_porcentaje: inputVal,
-                    tipo_variable: variableType,
-                    action: 'simulate'
-                }) 
+                body:JSON.stringify({ chart_id: chartId, valor_porcentaje: inputVal, tipo_variable: variableType, action: 'simulate' }) 
             })
-            .then(r => {
-                if(!r.ok) throw new Error("Error en red: " + r.status);
-                return r.json();
-            })
+            .then(r => r.json())
             .then(data => {
                 if(data.error){
                     respDiv.innerHTML = '<span style="color:#e74c3c">❌ ' + data.message + '</span>';
@@ -266,25 +319,128 @@
             .catch(err => { respDiv.innerHTML = '<span style="color:#e74c3c">❌ Falló conexión al servidor.</span>'; });
         }
 
+        function formatMd(t){ t=String(t).replace(/\\n/g,'<br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\* /g,'&#8226; ').replace(/\*(.+?)\*/g,'<em>$1</em>'); return t; }
+        function getTime(){ var d=new Date(); return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0'); }
+
+        function addMsg(type,text){
+            var box=document.getElementById('chatMessages'); var div=document.createElement('div'); div.className='msg msg-'+type;
+            div.innerHTML='<div><div class="msg-bubble">'+text+'</div><div class="msg-time">'+getTime()+'</div></div>';
+            box.appendChild(div); box.scrollTop=box.scrollHeight;
+        }
+        function showTyping(){
+            var box=document.getElementById('chatMessages'); var div=document.createElement('div'); div.className='msg msg-bot'; div.id='typingIndicator';
+            div.innerHTML='<div><div class="msg-bubble"><div class="typing-anim"><div class="tdot"></div><div class="tdot"></div><div class="tdot"></div></div></div></div>';
+            box.appendChild(div); box.scrollTop=box.scrollHeight;
+        }
+        function hideTyping(){ var el=document.getElementById('typingIndicator'); if(el)el.remove(); }
+
+        function detectarSimulacion(texto) {
+            let txt = texto.toLowerCase();
+            let matchGrafico = txt.match(/(gráfico|grafico|g)\s*([1-5])/);
+            let matchPorcentaje = txt.match(/(-?\d+(?:\.\d+)?)\s*%/);
+
+            if (matchGrafico && matchPorcentaje) {
+                let numGrafico = matchGrafico[2];
+                let chartId = "g" + numGrafico;
+                let valor = parseFloat(matchPorcentaje[1]);
+
+                if (!txt.match(/-\d+/) && txt.match(/(reduce|baja|disminuye|quita|menos|cae)/)) valor = -Math.abs(valor);
+
+                let tipoVariable = "produccion";
+                if (txt.includes("mano") || txt.includes("obra") || txt.includes("personal")) tipoVariable = "mano_obra";
+                else if (txt.includes("materia") || txt.includes("prima") || txt.includes("suministro")) tipoVariable = "materia_prima";
+                
+                return { chart_id: chartId, valor: valor, tipo_variable: tipoVariable };
+            }
+            return null;
+        }
+
+        // FUNCION PRINCIPAL DE CHAT SINCRONIZADO
+        function sendChat(){
+            var input=document.getElementById('chatInput'); var text=input.value.trim(); if(!text)return;
+            
+            addMsg('user', text); 
+            input.value=''; 
+            showTyping();
+
+            let orden = detectarSimulacion(text);
+            
+            if (orden) {
+                // 1. Primero calculamos y dibujamos la gráfica localmente
+                let cajaInput = document.getElementById('input-' + orden.chart_id);
+                if(cajaInput) cajaInput.value = orden.valor;
+                
+                fetch('/api/simulate/',{ 
+                    method:'POST', headers:{'Content-Type':'application/json'}, 
+                    body:JSON.stringify({ chart_id: orden.chart_id, valor_porcentaje: orden.valor, tipo_variable: orden.tipo_variable, action: 'simulate' }) 
+                })
+                .then(r => r.json())
+                .then(data => {
+                    if(data.update_charts && data.update_charts[orden.chart_id]){
+                        setChartHTML('wrap-' + orden.chart_id, data.update_charts[orden.chart_id]);
+                    }
+                    // 2. Una vez calculado todo a la perfección, le avisamos a n8n
+                    llamarN8N(text);
+                });
+            } else {
+                // Si es solo una pregunta normal, va directo a n8n
+                llamarN8N(text);
+            }
+        }
+
+        function llamarN8N(textoUsuario) {
+            fetch('/api/chat/',{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({input_usuario:textoUsuario}) })
+            .then(r => r.json())
+            .then(data => { 
+                hideTyping(); 
+                let textoRespuesta = data.message || data.response || JSON.stringify(data);
+                addMsg('bot', formatMd(textoRespuesta)); 
+            })
+            .catch(err => { hideTyping(); addMsg('bot','Error de conexión con n8n.'); });
+        }
+        
+        document.getElementById('chatSend').addEventListener('click', function(){ sendChat() });
+        document.getElementById('chatInput').addEventListener('keypress', function(e){ if(e.key==='Enter') sendChat() });
+        function useSuggestion(el){ document.getElementById('chatInput').value=el.textContent; sendChat(); }
+
+        function setChartHTML(elementId, html) {
+            var elm = document.getElementById(elementId);
+            if(elm) {
+                elm.innerHTML = html;
+                var scripts = elm.getElementsByTagName('script');
+                for (var i = 0; i < scripts.length; i++) eval(scripts[i].innerHTML);
+            }
+        }
+
+        function sendSimulation(chartId, variableType){
+            var inputVal = document.getElementById('input-' + chartId).value;
+            var respDiv = document.getElementById('resp-' + chartId);
+            if(!inputVal && inputVal !== "0") { respDiv.innerHTML = '<span style="color:#e74c3c">⚠️ Ingresa número.</span>'; return; }
+            
+            respDiv.innerHTML = '<span style="color:#3498db">⏳ Procesando...</span>';
+            fetch('/api/simulate/',{ 
+                method:'POST', headers:{'Content-Type':'application/json'}, 
+                body:JSON.stringify({ chart_id: chartId, valor_porcentaje: inputVal, tipo_variable: variableType, action: 'simulate' }) 
+            })
+            .then(r => r.json())
+            .then(data => {
+                respDiv.innerHTML = data.error ? '<span style="color:#e74c3c">❌ Error</span>' : '<span style="color:#2ca02c">✅ Listo</span>';
+                if(data.update_charts) setChartHTML('wrap-' + chartId, data.update_charts[chartId]);
+            });
+        }
+
         function sendReset(chartId){
             var respDiv = document.getElementById('resp-' + chartId);
             document.getElementById('input-' + chartId).value = ''; 
             respDiv.innerHTML = '<span style="color:#e67e22">⏳ Restaurando BD...</span>';
-            
-            // FÍJATE EN LA BARRA FINAL AQUÍ: /api/simulate/
-            fetch('/api/simulate/',{ 
-                method:'POST', 
-                headers:{'Content-Type':'application/json'}, 
-                body:JSON.stringify({ chart_id: chartId, action: 'reset' }) 
-            })
+            fetch('/api/simulate/',{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ chart_id: chartId, action: 'reset' }) })
             .then(r => r.json())
             .then(data => {
-                respDiv.innerHTML = '<span style="color:#666">🔄 ' + data.message + '</span>';
-                if(data.update_charts && data.update_charts[chartId]){
-                    setChartHTML('wrap-' + chartId, data.update_charts[chartId]);
-                }
+                respDiv.innerHTML = '<span style="color:#666">🔄 Listo</span>';
+                if(data.update_charts) setChartHTML('wrap-' + chartId, data.update_charts[chartId]);
             });
         }
     </script>
+    
 </body>
 </html>
