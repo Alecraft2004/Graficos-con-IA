@@ -77,11 +77,37 @@ if not df_sim.empty:
     df_sim['S3_Tot'] = df_sim['S3_MP'] + df_sim['costo_mano_obra'] + df_sim['costo_overhead']
     df_sim['S3_Unit'] = [(tot / u) if u > 0 else 0 for tot, u in zip(df_sim['S3_Tot'], df_sim['unidades_producidas'])]
 
+# Este JSON controla los gráficos (NO TOCAR)
 json_general = df_sim.to_dict(orient="list")
 estado_graficos = {
     "g1": copy.deepcopy(json_general), "g2": copy.deepcopy(json_general),
     "g3": copy.deepcopy(json_general), "g4": copy.deepcopy(json_general), "g5": copy.deepcopy(json_general)
 }
+
+# =========================================================
+# ─── NUEVO: CONTEXTO EXCLUSIVO PARA LA IA (RESUMEN) ───
+# =========================================================
+if not df_full.empty:
+    totales = {
+        "costo_total_global": float(df_full["costo_total"].sum()),
+        "materia_prima_global": float(df_full["costo_materia_prima"].sum()),
+        "mano_obra_global": float(df_full["costo_mano_obra"].sum()),
+        "unidades_globales": float(df_full["unidades_producidas"].sum())
+    }
+    
+    detalle_mensual = df_full.groupby('nombre_mes').agg({
+        'costo_total': 'sum',
+        'costo_materia_prima': 'sum',
+        'costo_mano_obra': 'sum',
+        'unidades_producidas': 'sum'
+    }).reset_index().to_dict(orient='records')
+    
+    contexto_ia = {
+        "resumen_ejecutivo": totales,
+        "datos_detallados": detalle_mensual
+    }
+else:
+    contexto_ia = {"resumen_ejecutivo": {}, "datos_detallados": []}
 
 # =========================================================
 # ─── FUNCIONES GENERADORAS DE GRÁFICOS (PLOTLY) ───
@@ -248,7 +274,6 @@ def api_simulate(request):
                         "g3": "Costo Unitario Promedio", "g4": "Costo Mano de Obra", "g5": "Costo Materia Prima"
                     }
                     
-                    # MAGIA AQUÍ: Se genera el título dinámico con el porcentaje actual
                     titulo_final = f"{titulos_base[chart_id]} (Simulación: {signo}{valor_ingresado}% {nom})"
                     serie["titulo_actual"] = titulo_final
                     mensaje = f"Simulación matemática aplicada: {signo}{valor_ingresado}%"
@@ -261,21 +286,34 @@ def api_simulate(request):
             return JsonResponse({"error": True, "message": f"Fallo interno: {str(e)}"})
 
 # =========================================================
-# ─── API PARA CHAT GENERAL DE N8N (CON INCEPTION) ───
+# ─── API PARA CHAT GENERAL DE N8N (CON ESTADO EN VIVO) ───
 # =========================================================
 @csrf_exempt
 def api_chat(request):
     if request.method == "POST":
         try:
             body = json.loads(request.body)
-            texto_usuario = body.get("input_usuario", "")
+            mensaje_usuario = body.get("input_usuario", "")
+
+            # NUEVO: Empaquetamos la información en vivo para que la IA no se quede en el pasado
+            paquete_ia = {
+                "resumen_general_original": contexto_ia["resumen_ejecutivo"],
+                # Al enviarle 'estado_graficos', la IA verá las listas exactas con el +50% aplicado
+                "graficos_en_vivo": estado_graficos 
+            }
+
+            payload = {
+                "input_usuario": mensaje_usuario,
+                "modelo": paquete_ia
+            }
+
+            r = req.post(
+                N8N_URL, 
+                headers={"Content-Type": "application/json", "X-N8N-TOKEN": N8N_TOKEN}, 
+                json=payload, 
+                timeout=90
+            )
             
-            # TRUCO NINJA: Le añadimos una orden oculta a n8n
-            # Le pasamos "estado_graficos" que ya tiene la matemática perfecta de Django calculada.
-            prompt_oculto = f"{texto_usuario}\n\n[NOTA INTERNA DEL SISTEMA PARA LA IA: No intentes calcular matemáticamente las simulaciones en tu mente. En el JSON adjunto ya tienes los resultados matemáticos perfectos y exactos tras la simulación (busca en los arrays S1, S2, S3_Tot, etc). Extrae los números de ese JSON para dar tu respuesta textual para que coincidan al 100% con los cálculos de la gráfica]."
-            
-            payload = {"modelo": estado_graficos, "input_usuario": prompt_oculto}
-            r = req.post(N8N_URL, headers={"Content-Type": "application/json", "X-N8N-TOKEN": N8N_TOKEN}, json=payload, timeout=90)
             return JsonResponse(r.json())
         except Exception as e:
-            return JsonResponse({"message": "Error de conexión con n8n: " + str(e)})
+            return JsonResponse({"message": f"Error al conectar con el cerebro de IA: {str(e)}"})

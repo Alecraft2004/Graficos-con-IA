@@ -1,0 +1,25 @@
+# === Python & Django ===
+__pycache__/
+*.py[cod]
+*$py.class
+db.sqlite3
+.env
+static_cdn/
+media_cdn/
+
+# === Entornos Virtuales ===
+venv/
+env/
+ENV/
+.venv/
+
+# === Conectividad & Logs ===
+*.log
+*.token.txt
+
+# === Visual Studio Code ===
+.vscode/
+
+# === Sistema Operativo ===
+.DS_Store
+Thumbs.db
