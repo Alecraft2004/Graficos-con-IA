@@ -47,7 +47,8 @@ try:
 except Exception as e:
     print("❌ ERROR DE CONEXIÓN A DREMIO:")
     print(e)
-    df_full = pd.DataFrame({'mes':[], 'nombre_mes':[], 'costo_total':[], 'unidades_producidas':[], 'costo_materia_prima':[], 'costo_mano_obra':[], 'costo_overhead':[]})
+    # Agregué nombre_planta y nombre_producto al dataframe vacío para evitar errores en el JSON
+    df_full = pd.DataFrame({'mes':[], 'nombre_mes':[], 'nombre_planta':[], 'nombre_producto':[], 'costo_total':[], 'unidades_producidas':[], 'costo_materia_prima':[], 'costo_mano_obra':[], 'costo_overhead':[]})
 
 
 # =========================================================
@@ -210,6 +211,143 @@ def index(request):
     return render(request, 'dashboard/index.html', context)
 
 # =========================================================
+# ─── API DE DATOS FINANCIEROS (NUEVO ENDPOINT JSON) ───
+# =========================================================
+@csrf_exempt
+def api_datos_financieros(request):
+    """
+    Endpoint que procesa los datos en vivo y devuelve el JSON completo 
+    con fórmulas, resultados y metadatos para n8n.
+    """
+    if df_full.empty:
+        return JsonResponse({"error": True, "message": "No hay datos en Dremio o falló la conexión."}, status=500)
+
+    # 1. Cálculos base
+    ct = float(df_full["costo_total"].sum())
+    up = float(df_full["unidades_producidas"].sum())
+    cu = ct / up if up > 0 else 0
+    mp = float(df_full["costo_materia_prima"].sum())
+    mo = float(df_full["costo_mano_obra"].sum())
+    oh = float(df_full["costo_overhead"].sum())
+
+    # 2. Agrupaciones
+    costo_por_planta = df_full.groupby("nombre_planta")["costo_total"].sum().to_dict()
+    unidades_por_planta = df_full.groupby("nombre_planta")["unidades_producidas"].sum().to_dict()
+    mp_por_planta = df_full.groupby("nombre_planta")["costo_materia_prima"].sum().to_dict()
+    mo_por_planta = df_full.groupby("nombre_planta")["costo_mano_obra"].sum().to_dict()
+    oh_por_planta = df_full.groupby("nombre_planta")["costo_overhead"].sum().to_dict()
+
+    costo_por_producto = df_full.groupby("nombre_producto")["costo_total"].sum().to_dict()
+    unidades_por_producto = df_full.groupby("nombre_producto")["unidades_producidas"].sum().to_dict()
+
+    costo_por_mes = df_full.groupby("nombre_mes")["costo_total"].sum().to_dict()
+    unidades_por_mes = df_full.groupby("nombre_mes")["unidades_producidas"].sum().to_dict()
+
+    # 3. Estructura JSON solicitada
+    json_n8n = {
+        "costoTotal": {
+            "parametros": {"costo_materia_prima": mp, "costo_mano_obra": mo, "costo_overhead": oh},
+            "resultado": ct,
+            "formula": "costo_materia_prima + costo_mano_obra + costo_overhead",
+            "descripcion": "Esto representa el costo total de produccion de la empresa"
+        },
+        "costoUnitario": {
+            "parametros": {"costo_total": ct, "unidades_producidas": up},
+            "resultado": round(cu, 2),
+            "formula": "costo_total / unidades_producidas",
+            "descripcion": "Costo promedio por unidad producida"
+        },
+        "materiaPrima": {
+            "parametros": {"costo_materia_prima_total": mp, "porcentaje_del_total": round((mp / ct) * 100, 1) if ct > 0 else 0},
+            "resultado": mp,
+            "formula": "suma de costo_materia_prima de todas las ordenes",
+            "descripcion": "Costo total de materia prima consumida en produccion"
+        },
+        "manoDeObra": {
+            "parametros": {"costo_mano_obra_total": mo, "porcentaje_del_total": round((mo / ct) * 100, 1) if ct > 0 else 0},
+            "resultado": mo,
+            "formula": "suma de costo_mano_obra de todas las ordenes",
+            "descripcion": "Costo total de mano de obra en produccion"
+        },
+        "overhead": {
+            "parametros": {"costo_overhead_total": oh, "porcentaje_del_total": round((oh / ct) * 100, 1) if ct > 0 else 0},
+            "resultado": oh,
+            "formula": "suma de costo_overhead de todas las ordenes",
+            "descripcion": "Costos indirectos de fabricacion"
+        },
+        "unidadesProducidas": {
+            "parametros": {"total_unidades": up},
+            "resultado": up,
+            "formula": "suma de unidades_producidas",
+            "descripcion": "Total de unidades producidas en todas las plantas"
+        },
+        "planta": {
+            planta: {
+                "costo_total": float(costo_por_planta.get(planta, 0)),
+                "unidades_producidas": float(unidades_por_planta.get(planta, 0)),
+                "costo_unitario": round(float(costo_por_planta.get(planta, 0)) / float(unidades_por_planta.get(planta, 1)), 2) if float(unidades_por_planta.get(planta, 0)) > 0 else 0,
+                "costo_materia_prima": float(mp_por_planta.get(planta, 0)),
+                "costo_mano_obra": float(mo_por_planta.get(planta, 0)),
+                "costo_overhead": float(oh_por_planta.get(planta, 0))
+            } for planta in costo_por_planta.keys()
+        },
+        "producto": {
+            producto: {
+                "costo_total": float(costo_por_producto.get(producto, 0)),
+                "unidades_producidas": float(unidades_por_producto.get(producto, 0)),
+                "costo_unitario": round(float(costo_por_producto.get(producto, 0)) / float(unidades_por_producto.get(producto, 1)), 2) if float(unidades_por_producto.get(producto, 0)) > 0 else 0
+            } for producto in costo_por_producto.keys()
+        },
+        "mes": {
+            mes: {
+                "costo_total": float(costo_por_mes.get(mes, 0)),
+                "unidades_producidas": float(unidades_por_mes.get(mes, 0))
+            } for mes in costo_por_mes.keys()
+        },
+        "escenarios": {
+            "aumento_personal": {
+                "parametros": {"personal_actual": 10, "personal_nuevo": 12, "incremento_porcentaje": 20},
+                "resultado": {
+                    "costo_mo_nuevo": round(mo * 1.20, 0),
+                    "produccion_estimada": round(up * 1.10, 0),
+                    "costo_unitario_nuevo": round((ct + mo * 0.20) / (up * 1.10), 2) if up > 0 else 0
+                },
+                "formula": "costo_mo * 1.20 | produccion * 1.10",
+                "descripcion": "Escenario: aumentar personal de 10 a 12, productividad sube 10%"
+            },
+            "reduccion_personal": {
+                "parametros": {"personal_actual": 10, "personal_nuevo": 8, "reduccion_porcentaje": 20},
+                "resultado": {
+                    "costo_mo_nuevo": round(mo * 0.80, 0),
+                    "produccion_estimada": round(up * 0.85, 0),
+                    "costo_unitario_nuevo": round((ct - mo * 0.20) / (up * 0.85), 2) if up > 0 else 0
+                },
+                "formula": "costo_mo * 0.80 | produccion * 0.85",
+                "descripcion": "Escenario: reducir personal de 10 a 8"
+            },
+            "aumento_materia_prima": {
+                "parametros": {"incremento_porcentaje": 15},
+                "resultado": {
+                    "costo_mp_nuevo": round(mp * 1.15, 0),
+                    "costo_total_nuevo": round(ct + mp * 0.15, 0),
+                    "costo_unitario_nuevo": round((ct + mp * 0.15) / up, 2) if up > 0 else 0
+                },
+                "formula": "costo_mp * 1.15",
+                "descripcion": "Escenario: materia prima sube 15%"
+            }
+        },
+        "metadata": {
+            "fuente": "Dremio Cloud - Espacio Finanz",
+            "total_registros": len(df_full),
+            "plantas": list(costo_por_planta.keys()),
+            "productos": list(costo_por_producto.keys()),
+            "meses": list(costo_por_mes.keys())
+        }
+    }
+
+    return JsonResponse(json_n8n, json_dumps_params={'ensure_ascii': False, 'indent': 4})
+
+# =========================================================
 # ─── API PARA LOS BOTONES NUMÉRICOS (EL CEREBRO WHAT-IF) ───
 # =========================================================
 @csrf_exempt
@@ -295,10 +433,8 @@ def api_chat(request):
             body = json.loads(request.body)
             mensaje_usuario = body.get("input_usuario", "")
 
-            # NUEVO: Empaquetamos la información en vivo para que la IA no se quede en el pasado
             paquete_ia = {
                 "resumen_general_original": contexto_ia["resumen_ejecutivo"],
-                # Al enviarle 'estado_graficos', la IA verá las listas exactas con el +50% aplicado
                 "graficos_en_vivo": estado_graficos 
             }
 
